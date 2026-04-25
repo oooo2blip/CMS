@@ -36,3 +36,33 @@ export function saveBasicSettings(settings) {
     data: settings
   })
 }
+
+export function getEmailSettings() {
+  return request({
+    url: '/admin/site-config/email',
+    method: 'get'
+  })
+}
+
+export function saveEmailSettings(settings) {
+  return request({
+    url: '/admin/site-config/email',
+    method: 'put',
+    data: settings
+  })
+}
+
+export function getSecuritySettings() {
+  return request({
+    url: '/admin/site-config/security',
+    method: 'get'
+  })
+}
+
+export function saveSecuritySettings(settings) {
+  return request({
+    url: '/admin/site-config/security',
+    method: 'put',
+    data: settings
+  })
+}

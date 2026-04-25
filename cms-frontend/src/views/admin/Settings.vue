@@ -87,8 +87,17 @@
             <el-form-item label="发件人名称">
               <el-input v-model="emailForm.fromName" placeholder="请输入发件人名称" />
             </el-form-item>
+            <el-form-item label="SMTP用户名">
+              <el-input v-model="emailForm.username" placeholder="SMTP认证用户名（通常与发件人邮箱一致）" />
+            </el-form-item>
             <el-form-item label="授权码/密码">
               <el-input v-model="emailForm.password" type="password" placeholder="请输入授权码或密码" show-password />
+            </el-form-item>
+            <el-form-item label="开启SMTP认证">
+              <el-switch v-model="emailForm.smtpAuth" />
+            </el-form-item>
+            <el-form-item label="开启STARTTLS">
+              <el-switch v-model="emailForm.starttlsEnable" />
             </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="saveEmailSettings">
@@ -110,7 +119,7 @@
               <el-switch v-model="securityForm.enableCommentAudit" />
             </el-form-item>
             <el-form-item label="JWT密钥">
-              <el-input v-model="securityForm.jwtSecret" type="password" placeholder="JWT签名密钥" show-password />
+              <el-input v-model="securityForm.jwtSecret" type="password" placeholder="JWT签名密钥（留空则使用默认）" show-password />
             </el-form-item>
             <el-form-item label="Token过期时间">
               <el-input-number v-model="securityForm.tokenExpire" :min="1" :max="168">
@@ -121,6 +130,14 @@
               <el-input-number v-model="securityForm.loginFailLimit" :min="1" :max="20">
                 <template #suffix>次</template>
               </el-input-number>
+            </el-form-item>
+            <el-form-item label="IP白名单">
+              <el-input 
+                v-model="securityForm.ipWhiteList" 
+                type="textarea" 
+                :rows="2" 
+                placeholder="多个IP用逗号分隔，留空则不限制" 
+              />
             </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="saveSecuritySettings">
@@ -151,9 +168,16 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getBasicSettings, saveBasicSettings } from '@/api/siteConfig'
+import { 
+  getBasicSettings, 
+  saveBasicSettings as saveBasicSettingsAPI,
+  getEmailSettings,
+  saveEmailSettings as saveEmailSettingsAPI,
+  getSecuritySettings,
+  saveSecuritySettings as saveSecuritySettingsAPI
+} from '@/api/siteConfig'
 import { uploadImage } from '@/api/upload'
 
 const activeTab = ref('basic')
@@ -172,10 +196,13 @@ const basicForm = reactive({
 
 const emailForm = reactive({
   smtpHost: '',
-  smtpPort: 465,
+  smtpPort: 587,
   fromEmail: '',
   fromName: '',
-  password: ''
+  username: '',
+  password: '',
+  smtpAuth: true,
+  starttlsEnable: true
 })
 
 const securityForm = reactive({
@@ -183,11 +210,11 @@ const securityForm = reactive({
   enableCommentAudit: false,
   jwtSecret: '',
   tokenExpire: 24,
-  loginFailLimit: 5
+  loginFailLimit: 5,
+  ipWhiteList: ''
 })
 
 const fetchBasicSettings = async () => {
-  loading.value = true
   try {
     const res = await getBasicSettings()
     if (res.code === 200 && res.data) {
@@ -195,15 +222,35 @@ const fetchBasicSettings = async () => {
     }
   } catch (error) {
     console.error('获取基本设置失败:', error)
-  } finally {
-    loading.value = false
+  }
+}
+
+const fetchEmailSettings = async () => {
+  try {
+    const res = await getEmailSettings()
+    if (res.code === 200 && res.data) {
+      Object.assign(emailForm, res.data)
+    }
+  } catch (error) {
+    console.error('获取邮箱设置失败:', error)
+  }
+}
+
+const fetchSecuritySettings = async () => {
+  try {
+    const res = await getSecuritySettings()
+    if (res.code === 200 && res.data) {
+      Object.assign(securityForm, res.data)
+    }
+  } catch (error) {
+    console.error('获取安全设置失败:', error)
   }
 }
 
 const saveBasicSettings = async () => {
   saving.value = true
   try {
-    const res = await saveBasicSettings(basicForm)
+    const res = await saveBasicSettingsAPI(basicForm)
     if (res.code === 200) {
       ElMessage.success('基本设置保存成功')
     }
@@ -226,17 +273,47 @@ const handleLogoUpload = async (options) => {
   }
 }
 
-const saveEmailSettings = () => {
-  ElMessage.info('邮箱设置功能开发中')
+const saveEmailSettings = async () => {
+  saving.value = true
+  try {
+    const res = await saveEmailSettingsAPI(emailForm)
+    if (res.code === 200) {
+      ElMessage.success('邮箱设置保存成功')
+    }
+  } catch (error) {
+    console.error('保存失败:', error)
+    ElMessage.error('保存失败')
+  } finally {
+    saving.value = false
+  }
 }
 
 const testEmail = () => {
   ElMessage.info('测试邮件发送功能开发中')
 }
 
-const saveSecuritySettings = () => {
-  ElMessage.info('安全设置功能开发中')
+const saveSecuritySettings = async () => {
+  saving.value = true
+  try {
+    const res = await saveSecuritySettingsAPI(securityForm)
+    if (res.code === 200) {
+      ElMessage.success('安全设置保存成功')
+    }
+  } catch (error) {
+    console.error('保存失败:', error)
+    ElMessage.error('保存失败')
+  } finally {
+    saving.value = false
+  }
 }
+
+watch(activeTab, (newTab) => {
+  if (newTab === 'email') {
+    fetchEmailSettings()
+  } else if (newTab === 'security') {
+    fetchSecuritySettings()
+  }
+})
 
 onMounted(() => {
   fetchBasicSettings()

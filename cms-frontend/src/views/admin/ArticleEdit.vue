@@ -129,7 +129,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { MdEditor } from 'md-editor-v3'
@@ -148,6 +148,7 @@ const categories = ref([])
 const tags = ref([])
 const previewMode = ref(true)
 const coverUploading = ref(false)
+const screenWidth = ref(window.innerWidth)
 
 const isEdit = computed(() => !!route.params.id)
 
@@ -171,7 +172,7 @@ const formRules = {
   ]
 }
 
-const toolbars = [
+const allToolbars = [
   'bold',
   'underline',
   'italic',
@@ -202,6 +203,54 @@ const toolbars = [
   'catalog',
   'github'
 ]
+
+const toolbars = computed(() => {
+  const width = screenWidth.value
+  if (width < 640) {
+    return [
+      'bold',
+      'italic',
+      '-',
+      'unorderedList',
+      'orderedList',
+      '-',
+      'link',
+      'image',
+      '-',
+      'revoke',
+      'next',
+      '=',
+      'preview'
+    ]
+  } else if (width < 1024) {
+    return [
+      'bold',
+      'underline',
+      'italic',
+      '-',
+      'quote',
+      'unorderedList',
+      'orderedList',
+      '-',
+      'codeRow',
+      'code',
+      'link',
+      'image',
+      '-',
+      'revoke',
+      'next',
+      '=',
+      'pageFullscreen',
+      'preview',
+      'catalog'
+    ]
+  }
+  return allToolbars
+})
+
+const handleResize = () => {
+  screenWidth.value = window.innerWidth
+}
 
 const goBack = () => {
   router.push('/admin/articles')
@@ -339,9 +388,14 @@ const publishArticle = () => {
 }
 
 onMounted(() => {
+  window.addEventListener('resize', handleResize)
   fetchArticle()
   fetchCategories()
   fetchTags()
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
 })
 </script>
 
