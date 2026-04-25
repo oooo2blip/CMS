@@ -15,6 +15,7 @@ public class ArticleVO {
     private String summary;
     private String content;
     private String contentHtml;
+    private String toc;
     private String coverImage;
     private Long categoryId;
     private Long userId;
@@ -25,6 +26,10 @@ public class ArticleVO {
     private Integer likeCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    private String highlightTitle;
+    private String highlightSummary;
+    private String highlightContent;
 
     private Category category;
     private UserVO author;

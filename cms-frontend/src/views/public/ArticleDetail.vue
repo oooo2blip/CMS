@@ -2,6 +2,26 @@
   <PublicLayout>
     <div class="article-detail-main">
       <div class="content-wrapper">
+        <div class="toc-sidebar" v-if="tocItems.length > 0">
+          <div class="toc-container">
+            <div class="toc-title">
+              <el-icon><Document /></el-icon> 目录
+            </div>
+            <div class="toc-list" ref="tocListRef">
+              <div
+                v-for="(item, index) in tocItems"
+                :key="index"
+                class="toc-item"
+                :class="{ active: activeTocIndex === index }"
+                :style="{ paddingLeft: (item.level - 1) * 16 + 'px' }"
+                @click="scrollToHeading(index)"
+              >
+                {{ item.text }}
+              </div>
+            </div>
+          </div>
+        </div>
+
         <el-skeleton :loading="loading" animated>
           <template #default>
             <div v-if="article" class="article-main">
@@ -30,7 +50,7 @@
                     {{ tag.name }}
                   </el-tag>
                 </div>
-                <div class="article-body" v-html="article.contentHtml"></div>
+                <div class="article-body" v-html="article.contentHtml" ref="articleBodyRef"></div>
               </article>
 
               <section class="comment-section">
@@ -139,7 +159,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
@@ -163,7 +183,68 @@ const submitting = ref(false)
 const replyingComment = ref(null)
 const isLiked = ref(false)
 
+const articleBodyRef = ref(null)
+const tocListRef = ref(null)
+const tocItems = ref([])
+const activeTocIndex = ref(0)
+let scrollHandler = null
+
 const formatDate = (date) => dayjs(date).format('YYYY-MM-DD HH:mm')
+
+const initToc = () => {
+  if (!article.value?.toc) {
+    tocItems.value = []
+    return
+  }
+  try {
+    tocItems.value = JSON.parse(article.value.toc)
+  } catch (e) {
+    tocItems.value = []
+  }
+}
+
+const addHeadingIds = () => {
+  if (!articleBodyRef.value || tocItems.value.length === 0) return
+  
+  const headings = articleBodyRef.value.querySelectorAll('h1, h2, h3, h4, h5, h6')
+  headings.forEach((heading, index) => {
+    if (tocItems.value[index]) {
+      heading.id = tocItems.value[index].id
+    }
+  })
+}
+
+const scrollToHeading = (index) => {
+  if (!articleBodyRef.value || !tocItems.value[index]) return
+  
+  const heading = document.getElementById(tocItems.value[index].id)
+  if (heading) {
+    heading.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+}
+
+const onScroll = () => {
+  if (!articleBodyRef.value || tocItems.value.length === 0) return
+  
+  const scrollTop = window.scrollY
+  const headings = articleBodyRef.value.querySelectorAll('h1, h2, h3, h4, h5, h6')
+  
+  let activeIndex = 0
+  for (let i = 0; i < headings.length; i++) {
+    const rect = headings[i].getBoundingClientRect()
+    if (rect.top <= 100) {
+      activeIndex = i
+    }
+  }
+  activeTocIndex.value = activeIndex
+  
+  if (tocListRef.value) {
+    const activeItem = tocListRef.value.querySelector('.toc-item.active')
+    if (activeItem) {
+      activeItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }
+}
 
 const fetchArticle = async () => {
   const id = route.params.id
@@ -173,6 +254,9 @@ const fetchArticle = async () => {
   try {
     const res = await getArticle(id)
     article.value = res.data
+    initToc()
+    await nextTick()
+    addHeadingIds()
     if (userStore.isLoggedIn) {
       await checkLikeStatus(id)
     }
@@ -278,6 +362,11 @@ const submitReply = async () => {
 onMounted(() => {
   fetchArticle()
   fetchComments()
+  window.addEventListener('scroll', onScroll, { passive: true })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', onScroll)
 })
 </script>
 
@@ -287,9 +376,65 @@ onMounted(() => {
 }
 
 .content-wrapper {
-  max-width: 900px;
+  max-width: 1400px;
   margin: 0 auto;
   padding: 0 24px;
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  gap: 24px;
+}
+
+.toc-sidebar {
+  flex-shrink: 0;
+}
+
+.toc-container {
+  position: sticky;
+  top: 24px;
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}
+
+.toc-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ebeef5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.toc-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #606266;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: all 0.2s;
+  line-height: 1.5;
+}
+
+.toc-item:hover {
+  background: #f5f7fa;
+  color: #409eff;
+}
+
+.toc-item.active {
+  color: #409eff;
+  background: #ecf5ff;
+  font-weight: 500;
 }
 
 .article-main {
@@ -529,6 +674,14 @@ onMounted(() => {
 }
 
 @media (max-width: 768px) {
+  .content-wrapper {
+    grid-template-columns: 1fr;
+  }
+
+  .toc-sidebar {
+    display: none;
+  }
+
   .article-main {
     padding: 20px;
   }

@@ -4,9 +4,13 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cms.blog.dto.LoginDTO;
 import com.cms.blog.dto.RegisterDTO;
+import com.cms.blog.dto.UpdatePasswordDTO;
+import com.cms.blog.dto.UpdateProfileDTO;
 import com.cms.blog.entity.User;
 import com.cms.blog.vo.LoginVO;
 import com.cms.blog.vo.UserVO;
+
+import java.util.List;
 
 public interface UserService extends IService<User> {
 
@@ -25,6 +29,10 @@ public interface UserService extends IService<User> {
     boolean resetPassword(Long id, String newPassword);
 
     boolean checkUsernameExists(String username);
+
+    UserVO updateProfile(Long userId, UpdateProfileDTO dto);
+
+    boolean updatePassword(Long userId, UpdatePasswordDTO dto);
 
     UserVO toUserVO(User user);
 }

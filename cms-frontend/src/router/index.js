@@ -120,6 +120,12 @@ const routes = [
         name: 'AdminSettings',
         component: () => import('@/views/admin/Settings.vue'),
         meta: { title: '系统设置', icon: 'Setting' }
+      },
+      {
+        path: 'profile',
+        name: 'AdminProfile',
+        component: () => import('@/views/admin/Profile.vue'),
+        meta: { title: '个人中心', icon: 'User' }
       }
     ]
   }

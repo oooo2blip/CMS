@@ -3,6 +3,8 @@ package com.cms.blog.controller;
 import com.cms.blog.common.Result;
 import com.cms.blog.dto.LoginDTO;
 import com.cms.blog.dto.RegisterDTO;
+import com.cms.blog.dto.UpdatePasswordDTO;
+import com.cms.blog.dto.UpdateProfileDTO;
 import com.cms.blog.security.UserPrincipal;
 import com.cms.blog.service.UserService;
 import com.cms.blog.vo.LoginVO;
@@ -38,6 +40,28 @@ public class AuthController {
         }
         UserVO userVO = userService.getCurrentUser(principal.getId());
         return Result.success(userVO);
+    }
+
+    @PutMapping("/profile")
+    public Result<UserVO> updateProfile(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody UpdateProfileDTO dto) {
+        if (principal == null) {
+            return Result.error(401, "未登录");
+        }
+        UserVO userVO = userService.updateProfile(principal.getId(), dto);
+        return Result.success("更新成功", userVO);
+    }
+
+    @PutMapping("/password")
+    public Result<Boolean> updatePassword(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody UpdatePasswordDTO dto) {
+        if (principal == null) {
+            return Result.error(401, "未登录");
+        }
+        boolean success = userService.updatePassword(principal.getId(), dto);
+        return Result.success("密码更新成功", success);
     }
 
     @GetMapping("/check-username")

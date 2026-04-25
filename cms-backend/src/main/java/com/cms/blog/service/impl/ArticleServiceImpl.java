@@ -55,16 +55,33 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         if (categoryId != null) {
             wrapper.eq(Article::getCategoryId, categoryId);
         }
+        
         if (StringUtils.hasText(keyword)) {
-            wrapper.and(w -> w
-                    .like(Article::getTitle, keyword)
-                    .or()
-                    .like(Article::getSummary, keyword)
-            );
+            List<Long> ftsArticleIds = baseMapper.searchByFts(keyword);
+            if (!ftsArticleIds.isEmpty()) {
+                wrapper.in(Article::getId, ftsArticleIds);
+            } else {
+                wrapper.and(w -> w
+                        .like(Article::getTitle, keyword)
+                        .or()
+                        .like(Article::getSummary, keyword)
+                );
+            }
         }
 
-        wrapper.orderByDesc(Article::getIsTop)
-                .orderByDesc(Article::getCreatedAt);
+        if (StringUtils.hasText(keyword)) {
+            List<Long> ftsIds = baseMapper.searchByFts(keyword);
+            if (!ftsIds.isEmpty()) {
+                wrapper.orderByDesc(Article::getIsTop);
+                wrapper.last("ORDER BY CASE id " + buildOrderCase(ftsIds) + " END, created_at DESC");
+            } else {
+                wrapper.orderByDesc(Article::getIsTop)
+                        .orderByDesc(Article::getCreatedAt);
+            }
+        } else {
+            wrapper.orderByDesc(Article::getIsTop)
+                    .orderByDesc(Article::getCreatedAt);
+        }
 
         Page<Article> articlePage;
 
@@ -83,10 +100,29 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         Page<ArticleVO> voPage = new Page<>();
         BeanUtils.copyProperties(articlePage, voPage);
         voPage.setRecords(articlePage.getRecords().stream()
-                .map(this::toArticleVO)
+                .map(article -> toArticleVOWithHighlight(article, keyword))
                 .collect(Collectors.toList()));
 
         return voPage;
+    }
+
+    private String buildOrderCase(List<Long> ids) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < ids.size(); i++) {
+            sb.append("WHEN ").append(ids.get(i)).append(" THEN ").append(i).append(" ");
+        }
+        sb.append("ELSE ").append(ids.size());
+        return sb.toString();
+    }
+
+    private ArticleVO toArticleVOWithHighlight(Article article, String keyword) {
+        ArticleVO vo = toArticleVO(article);
+        if (StringUtils.hasText(keyword)) {
+            vo.setHighlightTitle(markdownUtil.highlightKeyword(vo.getTitle(), keyword));
+            vo.setHighlightSummary(markdownUtil.highlightKeyword(vo.getSummary(), keyword));
+            vo.setHighlightContent(markdownUtil.highlightKeyword(vo.getContent(), keyword));
+        }
+        return vo;
     }
 
     @Override
@@ -176,6 +212,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             if (!StringUtils.hasText(article.getSummary())) {
                 article.setSummary(markdownUtil.extractSummary(article.getContent(), 200));
             }
+            article.setToc(markdownUtil.parseTocToJson(article.getContent()));
         }
 
         this.save(article);
@@ -202,6 +239,7 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             if (!StringUtils.hasText(article.getSummary())) {
                 article.setSummary(markdownUtil.extractSummary(article.getContent(), 200));
             }
+            article.setToc(markdownUtil.parseTocToJson(article.getContent()));
         }
 
         this.updateById(article);

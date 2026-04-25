@@ -14,6 +14,8 @@ public interface ArticleMapper extends BaseMapper<Article> {
 
     List<Article> selectByTagId(@Param("tagId") Long tagId);
 
+    List<Long> searchByFts(@Param("keyword") String keyword);
+
     int incrementViewCount(@Param("id") Long id);
 
     int incrementCommentCount(@Param("id") Long id);
