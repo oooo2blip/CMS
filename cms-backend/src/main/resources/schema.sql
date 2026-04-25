@@ -141,3 +141,56 @@ INSERT OR IGNORE INTO tag (name, color) VALUES
 ('Vue', '#E6A23C'),
 ('JavaScript', '#F56C6C'),
 ('Python', '#909399');
+
+-- FTS5全文索引虚拟表
+CREATE VIRTUAL TABLE IF NOT EXISTS article_fts USING fts5(
+    id UNINDEXED,
+    title,
+    summary,
+    content,
+    tokenize='unicode'
+);
+
+-- 站点配置表
+CREATE TABLE IF NOT EXISTS site_config (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    config_key VARCHAR(100) NOT NULL UNIQUE,
+    config_value TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 默认站点配置
+INSERT OR IGNORE INTO site_config (config_key, config_value) VALUES 
+('siteName', 'CMS博客系统'),
+('siteDescription', '一个简洁、现代的博客系统'),
+('siteLogo', ''),
+('icp', ''),
+('copyright', '© 2024 CMS博客系统 - All Rights Reserved'),
+('pageSize', '10'),
+('enableComment', 'true'),
+('enableRegister', 'true'),
+('enableCommentAudit', 'false'),
+('tokenExpire', '24'),
+('loginFailLimit', '5');
+
+-- 触发器：文章插入时自动同步到FTS5
+CREATE TRIGGER IF NOT EXISTS article_fts_insert AFTER INSERT ON article
+BEGIN
+    INSERT INTO article_fts (id, title, summary, content) 
+    VALUES (new.id, new.title, new.summary, new.content);
+END;
+
+-- 触发器：文章更新时自动同步到FTS5
+CREATE TRIGGER IF NOT EXISTS article_fts_update AFTER UPDATE ON article
+BEGIN
+    UPDATE article_fts 
+    SET title = new.title, summary = new.summary, content = new.content
+    WHERE id = old.id;
+END;
+
+-- 触发器：文章删除时自动同步到FTS5
+CREATE TRIGGER IF NOT EXISTS article_fts_delete AFTER DELETE ON article
+BEGIN
+    DELETE FROM article_fts WHERE id = old.id;
+END;

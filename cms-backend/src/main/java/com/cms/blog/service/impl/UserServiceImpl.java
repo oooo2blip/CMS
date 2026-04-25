@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cms.blog.dto.LoginDTO;
 import com.cms.blog.dto.RegisterDTO;
+import com.cms.blog.dto.UpdatePasswordDTO;
+import com.cms.blog.dto.UpdateProfileDTO;
 import com.cms.blog.entity.User;
 import com.cms.blog.exception.BusinessException;
 import com.cms.blog.mapper.UserMapper;
@@ -145,6 +147,46 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         return this.lambdaQuery()
                 .eq(User::getUsername, username)
                 .count() > 0;
+    }
+
+    @Override
+    public UserVO updateProfile(Long userId, UpdateProfileDTO dto) {
+        User user = this.getById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+
+        if (StringUtils.hasText(dto.getNickname())) {
+            user.setNickname(dto.getNickname());
+        }
+        if (StringUtils.hasText(dto.getAvatar())) {
+            user.setAvatar(dto.getAvatar());
+        }
+        if (StringUtils.hasText(dto.getEmail())) {
+            user.setEmail(dto.getEmail());
+        }
+
+        this.updateById(user);
+        return toUserVO(user);
+    }
+
+    @Override
+    public boolean updatePassword(Long userId, UpdatePasswordDTO dto) {
+        User user = this.getById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+
+        if (!dto.getNewPassword().equals(dto.getConfirmPassword())) {
+            throw new BusinessException("两次输入的密码不一致");
+        }
+
+        if (!passwordEncoder.matches(dto.getOldPassword(), user.getPassword())) {
+            throw new BusinessException("原密码错误");
+        }
+
+        user.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        return this.updateById(user);
     }
 
     @Override

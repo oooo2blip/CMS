@@ -20,6 +20,8 @@ public class Article extends BaseEntity {
 
     private String contentHtml;
 
+    private String toc;
+
     private String coverImage;
 
     private Long categoryId;

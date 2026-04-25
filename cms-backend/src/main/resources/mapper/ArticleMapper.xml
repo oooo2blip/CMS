@@ -8,6 +8,12 @@
         WHERE at.tag_id = #{tagId} AND a.deleted = 0
     </select>
 
+    <select id="searchByFts" resultType="java.lang.Long">
+        SELECT rowid as id FROM article_fts 
+        WHERE article_fts MATCH #{keyword}
+        ORDER BY rank
+    </select>
+
     <update id="incrementViewCount">
         UPDATE article SET view_count = view_count + 1 WHERE id = #{id}
     </update>

@@ -23,6 +23,22 @@ export function getCurrentUser() {
   })
 }
 
+export function updateProfile(data) {
+  return request({
+    url: '/auth/profile',
+    method: 'put',
+    data
+  })
+}
+
+export function updatePassword(data) {
+  return request({
+    url: '/auth/password',
+    method: 'put',
+    data
+  })
+}
+
 export function checkUsername(username) {
   return request({
     url: '/auth/check-username',

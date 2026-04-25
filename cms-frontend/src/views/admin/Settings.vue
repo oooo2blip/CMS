@@ -9,52 +9,68 @@
 
       <el-tabs v-model="activeTab">
         <el-tab-pane label="基本设置" name="basic">
-          <el-form :model="basicForm" label-width="120px" style="max-width: 600px;">
-            <el-form-item label="网站名称">
-              <el-input v-model="basicForm.siteName" placeholder="请输入网站名称" />
-            </el-form-item>
-            <el-form-item label="网站描述">
-              <el-input
-                v-model="basicForm.siteDescription"
-                type="textarea"
-                :rows="3"
-                placeholder="请输入网站描述"
-              />
-            </el-form-item>
-            <el-form-item label="网站Logo">
-              <el-upload
-                class="logo-uploader"
-                action="#"
-                :auto-upload="false"
-                :show-file-list="false"
-                accept="image/*"
-              >
-                <div v-if="basicForm.siteLogo" class="logo-preview">
-                  <img :src="basicForm.siteLogo" alt="Logo" />
-                </div>
-                <div v-else class="upload-placeholder">
-                  <el-icon class="upload-icon"><Plus /></el-icon>
-                  <div>点击上传Logo</div>
-                </div>
-              </el-upload>
-            </el-form-item>
-            <el-form-item label="备案号">
-              <el-input v-model="basicForm.icp" placeholder="请输入ICP备案号" />
-            </el-form-item>
-            <el-form-item label="版权信息">
-              <el-input
-                v-model="basicForm.copyright"
-                type="textarea"
-                :rows="2"
-                placeholder="请输入版权信息"
-              />
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="saveBasicSettings">
-                保存设置
-              </el-button>
-            </el-form-item>
-          </el-form>
+          <el-skeleton :loading="loading" animated>
+            <template #default>
+              <el-form :model="basicForm" label-width="120px" style="max-width: 600px;">
+                <el-form-item label="网站名称">
+                  <el-input v-model="basicForm.siteName" placeholder="请输入网站名称" />
+                </el-form-item>
+                <el-form-item label="网站描述">
+                  <el-input
+                    v-model="basicForm.siteDescription"
+                    type="textarea"
+                    :rows="3"
+                    placeholder="请输入网站描述"
+                  />
+                </el-form-item>
+                <el-form-item label="网站Logo">
+                  <el-upload
+                    class="logo-uploader"
+                    action="#"
+                    :auto-upload="false"
+                    :show-file-list="false"
+                    accept="image/*"
+                    :http-request="handleLogoUpload"
+                  >
+                    <div v-if="basicForm.siteLogo" class="logo-preview">
+                      <img :src="basicForm.siteLogo" alt="Logo" />
+                    </div>
+                    <div v-else class="upload-placeholder">
+                      <el-icon class="upload-icon"><Plus /></el-icon>
+                      <div>点击上传Logo</div>
+                    </div>
+                  </el-upload>
+                </el-form-item>
+                <el-form-item label="备案号">
+                  <el-input v-model="basicForm.icp" placeholder="请输入ICP备案号" />
+                </el-form-item>
+                <el-form-item label="版权信息">
+                  <el-input
+                    v-model="basicForm.copyright"
+                    type="textarea"
+                    :rows="2"
+                    placeholder="请输入版权信息"
+                  />
+                </el-form-item>
+                <el-form-item label="每页条数">
+                  <el-select v-model="basicForm.pageSize" style="width: 150px;">
+                    <el-option :value="5" label="5条/页" />
+                    <el-option :value="10" label="10条/页" />
+                    <el-option :value="20" label="20条/页" />
+                    <el-option :value="50" label="50条/页" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="开启评论">
+                  <el-switch v-model="basicForm.enableComment" />
+                </el-form-item>
+                <el-form-item>
+                  <el-button type="primary" :loading="saving" @click="saveBasicSettings">
+                    保存设置
+                  </el-button>
+                </el-form-item>
+              </el-form>
+            </template>
+          </el-skeleton>
         </el-tab-pane>
 
         <el-tab-pane label="邮箱设置" name="email">
@@ -124,6 +140,7 @@
               <el-descriptions-item label="数据库">SQLite</el-descriptions-item>
               <el-descriptions-item label="ORM框架">MyBatis-Plus</el-descriptions-item>
               <el-descriptions-item label="Markdown编辑器">md-editor-v3</el-descriptions-item>
+              <el-descriptions-item label="全文搜索">FTS5</el-descriptions-item>
               <el-descriptions-item label="版权所有">© 2024 CMS博客系统</el-descriptions-item>
             </el-descriptions>
           </div>
@@ -134,17 +151,23 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { getBasicSettings, saveBasicSettings } from '@/api/siteConfig'
+import { uploadImage } from '@/api/upload'
 
 const activeTab = ref('basic')
+const loading = ref(false)
+const saving = ref(false)
 
 const basicForm = reactive({
   siteName: 'CMS博客系统',
-  siteDescription: '一个简洁、现代的博客系统',
+  siteDescription: '',
   siteLogo: '',
   icp: '',
-  copyright: '© 2024 CMS博客系统 - All Rights Reserved'
+  copyright: '',
+  pageSize: 10,
+  enableComment: true
 })
 
 const emailForm = reactive({
@@ -163,12 +186,48 @@ const securityForm = reactive({
   loginFailLimit: 5
 })
 
-const saveBasicSettings = () => {
-  ElMessage.success('基本设置保存成功')
+const fetchBasicSettings = async () => {
+  loading.value = true
+  try {
+    const res = await getBasicSettings()
+    if (res.code === 200 && res.data) {
+      Object.assign(basicForm, res.data)
+    }
+  } catch (error) {
+    console.error('获取基本设置失败:', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+const saveBasicSettings = async () => {
+  saving.value = true
+  try {
+    const res = await saveBasicSettings(basicForm)
+    if (res.code === 200) {
+      ElMessage.success('基本设置保存成功')
+    }
+  } catch (error) {
+    console.error('保存失败:', error)
+  } finally {
+    saving.value = false
+  }
+}
+
+const handleLogoUpload = async (options) => {
+  try {
+    const res = await uploadImage(options.file)
+    if (res.code === 200) {
+      basicForm.siteLogo = res.data
+      ElMessage.success('Logo上传成功')
+    }
+  } catch (error) {
+    console.error('Logo上传失败:', error)
+  }
 }
 
 const saveEmailSettings = () => {
-  ElMessage.success('邮箱设置保存成功')
+  ElMessage.info('邮箱设置功能开发中')
 }
 
 const testEmail = () => {
@@ -176,8 +235,12 @@ const testEmail = () => {
 }
 
 const saveSecuritySettings = () => {
-  ElMessage.success('安全设置保存成功')
+  ElMessage.info('安全设置功能开发中')
 }
+
+onMounted(() => {
+  fetchBasicSettings()
+})
 </script>
 
 <style scoped>
@@ -233,5 +296,11 @@ const saveSecuritySettings = () => {
 
 .about-system {
   padding: 20px 0;
+}
+
+@media (max-width: 768px) {
+  .settings-container {
+    padding: 0;
+  }
 }
 </style>
