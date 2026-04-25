@@ -56,8 +56,9 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             wrapper.eq(Article::getCategoryId, categoryId);
         }
         
+        List<Long> ftsArticleIds = null;
         if (StringUtils.hasText(keyword)) {
-            List<Long> ftsArticleIds = baseMapper.searchByFts(keyword);
+            ftsArticleIds = baseMapper.searchByFts(keyword);
             if (!ftsArticleIds.isEmpty()) {
                 wrapper.in(Article::getId, ftsArticleIds);
             } else {
@@ -69,50 +70,58 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             }
         }
 
-        if (StringUtils.hasText(keyword)) {
-            List<Long> ftsIds = baseMapper.searchByFts(keyword);
-            if (!ftsIds.isEmpty()) {
-                wrapper.orderByDesc(Article::getIsTop);
-                wrapper.last("ORDER BY CASE id " + buildOrderCase(ftsIds) + " END, created_at DESC");
-            } else {
-                wrapper.orderByDesc(Article::getIsTop)
-                        .orderByDesc(Article::getCreatedAt);
-            }
+        if (ftsArticleIds != null && !ftsArticleIds.isEmpty()) {
+            final List<Long> finalIds = ftsArticleIds;
+            List<Article> articles = baseMapper.selectBatchIds(ftsArticleIds);
+            articles.sort((a, b) -> {
+                int idxA = finalIds.indexOf(a.getId());
+                int idxB = finalIds.indexOf(b.getId());
+                if (idxA == -1) idxA = finalIds.size();
+                if (idxB == -1) idxB = finalIds.size();
+                return Integer.compare(idxA, idxB);
+            });
+            
+            Page<Article> articlePage = new Page<>(page.getCurrent(), page.getSize());
+            articlePage.setTotal(articles.size());
+            
+            int start = (int) ((page.getCurrent() - 1) * page.getSize());
+            int end = Math.min(start + (int) page.getSize(), articles.size());
+            if (start > end) start = end;
+            articlePage.setRecords(articles.subList(start, end));
+            
+            Page<ArticleVO> voPage = new Page<>();
+            BeanUtils.copyProperties(articlePage, voPage);
+            voPage.setRecords(articlePage.getRecords().stream()
+                    .map(article -> toArticleVOWithHighlight(article, keyword))
+                    .collect(Collectors.toList()));
+            
+            return voPage;
         } else {
             wrapper.orderByDesc(Article::getIsTop)
                     .orderByDesc(Article::getCreatedAt);
-        }
-
-        Page<Article> articlePage;
-
-        if (tagId != null) {
-            List<Long> articleIds = baseMapper.selectByTagId(tagId).stream()
-                    .map(Article::getId)
-                    .collect(Collectors.toList());
-            if (!articleIds.isEmpty()) {
-                wrapper.in(Article::getId, articleIds);
+            
+            Page<Article> articlePage;
+            
+            if (tagId != null) {
+                List<Long> articleIds = baseMapper.selectByTagId(tagId).stream()
+                        .map(Article::getId)
+                        .collect(Collectors.toList());
+                if (!articleIds.isEmpty()) {
+                    wrapper.in(Article::getId, articleIds);
+                }
+                articlePage = this.page(page, wrapper);
+            } else {
+                articlePage = this.page(page, wrapper);
             }
-            articlePage = this.page(page, wrapper);
-        } else {
-            articlePage = this.page(page, wrapper);
+            
+            Page<ArticleVO> voPage = new Page<>();
+            BeanUtils.copyProperties(articlePage, voPage);
+            voPage.setRecords(articlePage.getRecords().stream()
+                    .map(article -> toArticleVOWithHighlight(article, keyword))
+                    .collect(Collectors.toList()));
+            
+            return voPage;
         }
-
-        Page<ArticleVO> voPage = new Page<>();
-        BeanUtils.copyProperties(articlePage, voPage);
-        voPage.setRecords(articlePage.getRecords().stream()
-                .map(article -> toArticleVOWithHighlight(article, keyword))
-                .collect(Collectors.toList()));
-
-        return voPage;
-    }
-
-    private String buildOrderCase(List<Long> ids) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < ids.size(); i++) {
-            sb.append("WHEN ").append(ids.get(i)).append(" THEN ").append(i).append(" ");
-        }
-        sb.append("ELSE ").append(ids.size());
-        return sb.toString();
     }
 
     private ArticleVO toArticleVOWithHighlight(Article article, String keyword) {
