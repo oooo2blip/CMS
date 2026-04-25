@@ -13,3 +13,11 @@ export function getLikeStatus(articleId) {
     method: 'get'
   })
 }
+
+export function getLikeStatusBatch(articleIds) {
+  return request({
+    url: '/public/likes/status/batch',
+    method: 'post',
+    data: articleIds
+  })
+}

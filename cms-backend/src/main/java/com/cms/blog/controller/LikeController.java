@@ -8,6 +8,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/public/likes")
 @RequiredArgsConstructor
@@ -33,5 +37,16 @@ public class LikeController {
         }
         boolean liked = articleLikeService.checkLikeStatus(articleId, principal.getId());
         return Result.success(liked);
+    }
+
+    @PostMapping("/status/batch")
+    public Result<Map<Long, Boolean>> getLikeStatusBatch(@RequestBody List<Long> articleIds,
+                                                            @AuthenticationPrincipal UserPrincipal principal) {
+        if (principal == null || articleIds == null || articleIds.isEmpty()) {
+            Map<Long, Boolean> emptyResult = new HashMap<>();
+            return Result.success(emptyResult);
+        }
+        Map<Long, Boolean> result = articleLikeService.checkLikeStatusBatch(principal.getId(), articleIds);
+        return Result.success(result);
     }
 }

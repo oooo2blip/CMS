@@ -6,9 +6,6 @@ export function uploadImage(file) {
   return request({
     url: '/admin/upload/image',
     method: 'post',
-    data: formData,
-    headers: {
-      'Content-Type': 'multipart/form-data'
-    }
+    data: formData
   })
 }

@@ -4,12 +4,23 @@
 
     <select id="countByArticleIdAndUserId" resultType="int">
         SELECT COUNT(*) FROM article_like
-        WHERE article_id = #{articleId} AND user_id = #{userId}
+        WHERE article_id = #{articleId} AND user_id = #{userId} AND deleted = 0
     </select>
 
     <delete id="deleteByArticleIdAndUserId">
         DELETE FROM article_like
         WHERE article_id = #{articleId} AND user_id = #{userId}
     </delete>
+
+    <select id="selectLikedArticleIds" resultType="java.lang.Long">
+        SELECT article_id FROM article_like
+        WHERE user_id = #{userId} AND deleted = 0
+        <if test="articleIds != null and articleIds.size() > 0">
+            AND article_id IN
+            <foreach collection="articleIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+    </select>
 
 </mapper>

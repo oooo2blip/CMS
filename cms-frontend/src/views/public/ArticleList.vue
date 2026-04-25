@@ -101,7 +101,7 @@ import PublicLayout from '@/components/PublicLayout.vue'
 import { getArticles } from '@/api/article'
 import { getCategories } from '@/api/category'
 import { getTags } from '@/api/tag'
-import { toggleLike } from '@/api/like'
+import { toggleLike as toggleLikeApi, getLikeStatusBatch } from '@/api/like'
 import dayjs from 'dayjs'
 
 const router = useRouter()
@@ -135,10 +135,36 @@ const fetchArticles = async () => {
     const res = await getArticles(params)
     articles.value = res.data.records || []
     total.value = res.data.total || 0
+    
+    await prefillLikeStatus()
   } catch (error) {
     console.error('获取文章列表失败:', error)
   } finally {
     loading.value = false
+  }
+}
+
+const prefillLikeStatus = async () => {
+  if (!userStore.isLoggedIn || articles.value.length === 0) {
+    articles.value.forEach(article => {
+      article.isLiked = false
+    })
+    return
+  }
+
+  const articleIds = articles.value.map(a => a.id)
+  try {
+    const res = await getLikeStatusBatch(articleIds)
+    const likeStatusMap = res.data || {}
+    
+    articles.value.forEach(article => {
+      article.isLiked = !!likeStatusMap[article.id]
+    })
+  } catch (error) {
+    console.error('批量查询点赞状态失败:', error)
+    articles.value.forEach(article => {
+      article.isLiked = false
+    })
   }
 }
 
@@ -180,7 +206,7 @@ const toggleLike = async (article) => {
   }
 
   try {
-    const res = await toggleLike(article.id)
+    const res = await toggleLikeApi(article.id)
     article.isLiked = res.data.liked
     article.likeCount = res.data.likeCount
     ElMessage.success(res.data.liked ? '点赞成功' : '取消点赞')

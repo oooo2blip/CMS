@@ -146,7 +146,7 @@ import { useUserStore } from '@/store/user'
 import PublicLayout from '@/components/PublicLayout.vue'
 import { getArticle } from '@/api/article'
 import { getCommentsByArticle, createComment } from '@/api/comment'
-import { toggleLike, getLikeStatus } from '@/api/like'
+import { toggleLike as toggleLikeApi, getLikeStatus } from '@/api/like'
 import dayjs from 'dayjs'
 
 const router = useRouter()
@@ -212,7 +212,7 @@ const toggleLike = async () => {
   }
 
   try {
-    const res = await toggleLike(article.value.id)
+    const res = await toggleLikeApi(article.value.id)
     isLiked.value = res.data.liked
     article.value.likeCount = res.data.likeCount
     ElMessage.success(res.data.liked ? '点赞成功' : '取消点赞')
