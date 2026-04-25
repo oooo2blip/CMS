@@ -110,9 +110,7 @@ CREATE INDEX IF NOT EXISTS idx_article_tag_article ON article_tag(article_id);
 CREATE INDEX IF NOT EXISTS idx_article_tag_tag ON article_tag(tag_id);
 CREATE INDEX IF NOT EXISTS idx_view_record ON view_record(article_id, ip, view_date);
 
--- 插入默认管理员用户（密码：admin123，使用BCrypt加密）
-INSERT OR IGNORE INTO user (username, password, email, nickname, role, status) VALUES 
-('admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5E', 'admin@example.com', '管理员', 'admin', 1);
+-- 默认管理员用户将通过DatabaseInitializer自动创建（密码：admin123）
 
 -- 插入默认分类
 INSERT OR IGNORE INTO category (name, description, sort) VALUES 
