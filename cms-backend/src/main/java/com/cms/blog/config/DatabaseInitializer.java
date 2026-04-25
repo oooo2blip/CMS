@@ -55,21 +55,11 @@ public class DatabaseInitializer implements ApplicationRunner {
 
     private void initializeDatabase() {
         try {
-            Integer count = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='user'",
-                    Integer.class
-            );
-            
-            if (count == null || count == 0) {
-                log.info("数据库表不存在，开始执行初始化脚本...");
-                executeSchemaScript();
-                log.info("数据库表创建完成");
-            } else {
-                log.info("数据库表已存在，跳过表创建");
-            }
-        } catch (Exception e) {
-            log.warn("检查数据库表时出错，尝试执行初始化脚本: {}", e.getMessage());
+            log.info("开始执行数据库初始化脚本（使用IF NOT EXISTS，安全执行）...");
             executeSchemaScript();
+            log.info("数据库初始化完成");
+        } catch (Exception e) {
+            log.warn("执行数据库初始化脚本时出错: {}", e.getMessage());
         }
     }
 

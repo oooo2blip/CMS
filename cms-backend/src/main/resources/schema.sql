@@ -99,6 +99,19 @@ CREATE TABLE IF NOT EXISTS view_record (
     UNIQUE(article_id, ip, view_date)
 );
 
+-- 文章点赞去重表（基于用户+文章）
+CREATE TABLE IF NOT EXISTS article_like (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    article_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    deleted INTEGER DEFAULT 0,
+    FOREIGN KEY (article_id) REFERENCES article(id),
+    FOREIGN KEY (user_id) REFERENCES user(id),
+    UNIQUE(article_id, user_id)
+);
+
 -- 创建索引
 CREATE INDEX IF NOT EXISTS idx_article_category ON article(category_id);
 CREATE INDEX IF NOT EXISTS idx_article_user ON article(user_id);
@@ -109,6 +122,9 @@ CREATE INDEX IF NOT EXISTS idx_comment_parent ON comment(parent_id);
 CREATE INDEX IF NOT EXISTS idx_article_tag_article ON article_tag(article_id);
 CREATE INDEX IF NOT EXISTS idx_article_tag_tag ON article_tag(tag_id);
 CREATE INDEX IF NOT EXISTS idx_view_record ON view_record(article_id, ip, view_date);
+CREATE INDEX IF NOT EXISTS idx_article_like_article ON article_like(article_id);
+CREATE INDEX IF NOT EXISTS idx_article_like_user ON article_like(user_id);
+CREATE INDEX IF NOT EXISTS idx_article_like_unique ON article_like(article_id, user_id);
 
 -- 默认管理员用户将通过DatabaseInitializer自动创建（密码：admin123）
 

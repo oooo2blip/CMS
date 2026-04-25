@@ -2,6 +2,8 @@ package com.cms.blog.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cms.blog.entity.Article;
+import com.cms.blog.vo.ArchiveVO;
+import com.cms.blog.vo.ArticleArchiveVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -17,4 +19,8 @@ public interface ArticleMapper extends BaseMapper<Article> {
     int incrementCommentCount(@Param("id") Long id);
 
     int decrementCommentCount(@Param("id") Long id);
+
+    List<ArchiveVO> selectArchives();
+
+    List<ArticleArchiveVO> selectArticlesByYearMonth(@Param("year") String year, @Param("month") String month);
 }

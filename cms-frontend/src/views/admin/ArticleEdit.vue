@@ -108,6 +108,7 @@
               :toolbars="toolbars"
               :editor-id="'md-editor'"
               placeholder="请输入文章内容（支持 Markdown 语法）"
+              :onUploadImg="handleUploadImg"
               style="height: 600px"
             />
           </div>
@@ -132,6 +133,7 @@ import 'md-editor-v3/lib/style.css'
 import { getAdminArticle, createArticle, updateArticle } from '@/api/article'
 import { getAdminCategoryList } from '@/api/category'
 import { getAdminTagList } from '@/api/tag'
+import { uploadImage } from '@/api/upload'
 
 const router = useRouter()
 const route = useRoute()
@@ -238,6 +240,21 @@ const fetchTags = async () => {
     tags.value = res.data || []
   } catch (error) {
     console.error('获取标签失败:', error)
+  }
+}
+
+const handleUploadImg = async (file, insertImage) => {
+  try {
+    const res = await uploadImage(file)
+    if (res.code === 200) {
+      insertImage(res.data)
+      ElMessage.success('图片上传成功')
+    } else {
+      ElMessage.error(res.message || '图片上传失败')
+    }
+  } catch (error) {
+    console.error('图片上传失败:', error)
+    ElMessage.error('图片上传失败')
   }
 }
 

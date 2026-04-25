@@ -19,6 +19,8 @@ import com.cms.blog.mapper.ViewRecordMapper;
 import com.cms.blog.service.ArticleService;
 import com.cms.blog.service.TagService;
 import com.cms.blog.util.MarkdownUtil;
+import com.cms.blog.vo.ArchiveVO;
+import com.cms.blog.vo.ArticleArchiveVO;
 import com.cms.blog.vo.ArticleVO;
 import com.cms.blog.vo.UserVO;
 import lombok.RequiredArgsConstructor;
@@ -289,5 +291,15 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
     public boolean checkViewRecord(Long articleId, String ip) {
         int count = viewRecordMapper.countByArticleIdAndIpAndDate(articleId, ip, LocalDate.now());
         return count == 0;
+    }
+
+    @Override
+    public List<ArchiveVO> getArchives() {
+        List<ArchiveVO> archives = baseMapper.selectArchives();
+        for (ArchiveVO archive : archives) {
+            List<ArticleArchiveVO> articles = baseMapper.selectArticlesByYearMonth(archive.getYear(), archive.getMonth());
+            archive.setArticles(articles);
+        }
+        return archives;
     }
 }

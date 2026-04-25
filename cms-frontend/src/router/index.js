@@ -44,6 +44,12 @@ const routes = [
     meta: { title: '关于', layout: 'public' }
   },
   {
+    path: '/archive',
+    name: 'Archive',
+    component: () => import('@/views/public/Archive.vue'),
+    meta: { title: '归档', layout: 'public' }
+  },
+  {
     path: '/login',
     name: 'Login',
     component: () => import('@/views/public/Login.vue'),

@@ -1,35 +1,6 @@
 <template>
-  <div class="article-list-container">
-    <header class="header">
-      <div class="header-inner">
-        <div class="logo" @click="goHome">
-          <el-icon size="32"><Document /></el-icon>
-          <span class="logo-text">CMS博客</span>
-        </div>
-        <nav class="nav">
-          <router-link
-            v-for="item in navItems"
-            :key="item.path"
-            :to="item.path"
-            class="nav-item"
-            :class="{ active: isActiveRoute(item.path) }"
-          >
-            {{ item.name }}
-          </router-link>
-        </nav>
-        <div class="header-right">
-          <template v-if="userStore.isLoggedIn">
-            <span class="user-name">{{ userStore.userInfo?.nickname || userStore.userInfo?.username }}</span>
-            <el-button type="primary" size="small" @click="handleLogout">退出</el-button>
-          </template>
-          <template v-else>
-            <router-link to="/login">登录</router-link>
-          </template>
-        </div>
-      </div>
-    </header>
-
-    <main class="main-content">
+  <PublicLayout>
+    <div class="article-list-main">
       <div class="content-wrapper">
         <div class="page-header">
           <h1>文章列表</h1>
@@ -65,7 +36,7 @@
           </div>
         </div>
 
-        <div class="article-list">
+        <div class="article-list-section">
           <el-skeleton :loading="loading" animated>
             <template #default>
               <div v-if="articles.length > 0" class="articles">
@@ -80,8 +51,11 @@
                   <div class="article-meta">
                     <span>{{ article.author?.nickname || article.author?.username }}</span>
                     <span>{{ formatDate(article.createdAt) }}</span>
-                    <span>阅读: {{ article.viewCount }}</span>
-                    <span>评论: {{ article.commentCount }}</span>
+                    <span><el-icon><View /></el-icon> {{ article.viewCount }}</span>
+                    <span><el-icon><ChatDotRound /></el-icon> {{ article.commentCount }}</span>
+                    <span @click.stop="toggleLike(article)" class="like-btn" :class="{ liked: article.isLiked }">
+                      <el-icon><Heart /></el-icon> {{ article.likeCount }}
+                    </span>
                     <el-tag v-if="article.category" size="small" effect="plain">
                       {{ article.category.name }}
                     </el-tag>
@@ -114,22 +88,20 @@
           />
         </div>
       </div>
-    </main>
-
-    <footer class="footer">
-      <p>© 2024 CMS博客系统</p>
-    </footer>
-  </div>
+    </div>
+  </PublicLayout>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
+import PublicLayout from '@/components/PublicLayout.vue'
 import { getArticles } from '@/api/article'
 import { getCategories } from '@/api/category'
 import { getTags } from '@/api/tag'
+import { toggleLike } from '@/api/like'
 import dayjs from 'dayjs'
 
 const router = useRouter()
@@ -147,15 +119,6 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 
-const navItems = [
-  { name: '首页', path: '/home' },
-  { name: '文章', path: '/articles' },
-  { name: '分类', path: '/category' },
-  { name: '标签', path: '/tag' },
-  { name: '关于', path: '/about' }
-]
-
-const isActiveRoute = (path) => route.path === path
 const formatDate = (date) => dayjs(date).format('YYYY-MM-DD HH:mm')
 
 const fetchArticles = async () => {
@@ -197,7 +160,6 @@ const fetchTags = async () => {
   }
 }
 
-const goHome = () => router.push('/home')
 const goArticle = (id) => router.push(`/article/${id}`)
 
 const handleSearch = () => {
@@ -210,15 +172,21 @@ const handleFilter = () => {
   fetchArticles()
 }
 
-const handleLogout = () => {
-  ElMessageBox.confirm('确定要退出登录吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    userStore.logout()
-    ElMessage.success('已退出登录')
-  }).catch(() => {})
+const toggleLike = async (article) => {
+  if (!userStore.isLoggedIn) {
+    ElMessage.warning('请先登录')
+    router.push('/login')
+    return
+  }
+
+  try {
+    const res = await toggleLike(article.id)
+    article.isLiked = res.data.liked
+    article.likeCount = res.data.likeCount
+    ElMessage.success(res.data.liked ? '点赞成功' : '取消点赞')
+  } catch (error) {
+    console.error('点赞失败:', error)
+  }
 }
 
 onMounted(() => {
@@ -233,68 +201,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.article-list-container {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-}
-
-.header-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 24px;
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  color: white;
-  cursor: pointer;
-  gap: 10px;
-}
-
-.logo-text {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.nav {
-  display: flex;
-  gap: 32px;
-}
-
-.nav-item {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 15px;
-  transition: all 0.3s;
-}
-
-.nav-item:hover, .nav-item.active {
-  color: white;
-  font-weight: 500;
-}
-
-.header-right a {
-  color: white;
-}
-
-.user-name {
-  color: white;
-  margin-right: 12px;
-}
-
-.main-content {
-  flex: 1;
-  background: #f5f7fa;
+.article-list-main {
   padding: 24px 0;
 }
 
@@ -323,7 +230,7 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
-.article-list {
+.article-list-section {
   background: white;
   border-radius: 8px;
   padding: 24px;
@@ -374,21 +281,43 @@ onMounted(() => {
   font-size: 13px;
 }
 
+.article-meta span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.like-btn {
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+.like-btn:hover {
+  color: #f56c6c;
+}
+
+.like-btn.liked {
+  color: #f56c6c;
+}
+
 .pagination-wrapper {
   margin-top: 24px;
   display: flex;
   justify-content: center;
 }
 
-.footer {
-  background: #303133;
-  color: rgba(255, 255, 255, 0.8);
-  padding: 24px 0;
-  text-align: center;
-}
+@media (max-width: 768px) {
+  .filter-bar {
+    flex-direction: column;
+  }
 
-.footer p {
-  margin: 0;
-  font-size: 14px;
+  .filter-bar .el-input,
+  .filter-bar .el-select {
+    width: 100% !important;
+  }
+
+  .article-meta {
+    gap: 10px;
+  }
 }
 </style>

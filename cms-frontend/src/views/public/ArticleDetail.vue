@@ -1,20 +1,6 @@
 <template>
-  <div class="article-detail-container">
-    <header class="header">
-      <div class="header-inner">
-        <div class="logo" @click="goHome">
-          <el-icon size="32"><Document /></el-icon>
-          <span class="logo-text">CMS博客</span>
-        </div>
-        <nav class="nav">
-          <router-link v-for="item in navItems" :key="item.path" :to="item.path" class="nav-item">
-            {{ item.name }}
-          </router-link>
-        </nav>
-      </div>
-    </header>
-
-    <main class="main-content">
+  <PublicLayout>
+    <div class="article-detail-main">
       <div class="content-wrapper">
         <el-skeleton :loading="loading" animated>
           <template #default>
@@ -26,6 +12,9 @@
                   <span><el-icon><Calendar /></el-icon> {{ formatDate(article.createdAt) }}</span>
                   <span><el-icon><View /></el-icon> 阅读 {{ article.viewCount }}</span>
                   <span><el-icon><ChatDotRound /></el-icon> 评论 {{ article.commentCount }}</span>
+                  <span @click="toggleLike" class="like-btn" :class="{ liked: isLiked }">
+                    <el-icon><Heart /></el-icon> 点赞 {{ article.likeCount }}
+                  </span>
                 </div>
                 <div class="article-tags">
                   <el-tag v-if="article.category" size="small" effect="plain" type="primary">
@@ -128,11 +117,7 @@
           </template>
         </el-skeleton>
       </div>
-    </main>
-
-    <footer class="footer">
-      <p>© 2024 CMS博客系统</p>
-    </footer>
+    </div>
 
     <el-dialog v-model="replyDialogVisible" title="回复评论" width="500px">
       <el-input
@@ -150,16 +135,18 @@
         </el-button>
       </template>
     </el-dialog>
-  </div>
+  </PublicLayout>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
+import PublicLayout from '@/components/PublicLayout.vue'
 import { getArticle } from '@/api/article'
 import { getCommentsByArticle, createComment } from '@/api/comment'
+import { toggleLike, getLikeStatus } from '@/api/like'
 import dayjs from 'dayjs'
 
 const router = useRouter()
@@ -174,17 +161,9 @@ const replyDialogVisible = ref(false)
 const replyContent = ref('')
 const submitting = ref(false)
 const replyingComment = ref(null)
-
-const navItems = [
-  { name: '首页', path: '/home' },
-  { name: '文章', path: '/articles' },
-  { name: '分类', path: '/category' },
-  { name: '标签', path: '/tag' },
-  { name: '关于', path: '/about' }
-]
+const isLiked = ref(false)
 
 const formatDate = (date) => dayjs(date).format('YYYY-MM-DD HH:mm')
-const goHome = () => router.push('/home')
 
 const fetchArticle = async () => {
   const id = route.params.id
@@ -194,6 +173,9 @@ const fetchArticle = async () => {
   try {
     const res = await getArticle(id)
     article.value = res.data
+    if (userStore.isLoggedIn) {
+      await checkLikeStatus(id)
+    }
   } catch (error) {
     console.error('获取文章详情失败:', error)
   } finally {
@@ -210,6 +192,32 @@ const fetchComments = async () => {
     comments.value = res.data || []
   } catch (error) {
     console.error('获取评论失败:', error)
+  }
+}
+
+const checkLikeStatus = async (articleId) => {
+  try {
+    const res = await getLikeStatus(articleId)
+    isLiked.value = res.data
+  } catch (error) {
+    console.error('获取点赞状态失败:', error)
+  }
+}
+
+const toggleLike = async () => {
+  if (!userStore.isLoggedIn) {
+    ElMessage.warning('请先登录')
+    router.push('/login')
+    return
+  }
+
+  try {
+    const res = await toggleLike(article.value.id)
+    isLiked.value = res.data.liked
+    article.value.likeCount = res.data.likeCount
+    ElMessage.success(res.data.liked ? '点赞成功' : '取消点赞')
+  } catch (error) {
+    console.error('点赞失败:', error)
   }
 }
 
@@ -274,58 +282,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.article-detail-container {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-}
-
-.header-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 24px;
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  color: white;
-  cursor: pointer;
-  gap: 10px;
-}
-
-.logo-text {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.nav {
-  display: flex;
-  gap: 32px;
-}
-
-.nav-item {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 15px;
-  transition: all 0.3s;
-}
-
-.nav-item:hover {
-  color: white;
-}
-
-.main-content {
-  flex: 1;
-  background: #f5f7fa;
+.article-detail-main {
   padding: 24px 0;
 }
 
@@ -355,12 +312,26 @@ onMounted(() => {
   color: #909399;
   font-size: 14px;
   margin-bottom: 16px;
+  flex-wrap: wrap;
 }
 
 .article-meta span {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.like-btn {
+  cursor: pointer;
+  transition: color 0.3s;
+}
+
+.like-btn:hover {
+  color: #f56c6c;
+}
+
+.like-btn.liked {
+  color: #f56c6c;
 }
 
 .article-tags {
@@ -557,15 +528,22 @@ onMounted(() => {
   margin-bottom: 0;
 }
 
-.footer {
-  background: #303133;
-  color: rgba(255, 255, 255, 0.8);
-  padding: 24px 0;
-  text-align: center;
-}
+@media (max-width: 768px) {
+  .article-main {
+    padding: 20px;
+  }
 
-.footer p {
-  margin: 0;
-  font-size: 14px;
+  .article-title {
+    font-size: 22px;
+  }
+
+  .article-meta {
+    gap: 12px;
+    font-size: 13px;
+  }
+
+  .comment-replies {
+    padding-left: 20px;
+  }
 }
 </style>

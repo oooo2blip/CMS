@@ -63,10 +63,17 @@
     <div class="charts-row">
       <el-card shadow="hover" class="chart-card">
         <template #header>
-          <span>文章发布趋势</span>
+          <div class="card-header">
+            <span>阅读量趋势（近7天）</span>
+            <el-select v-model="viewTrendDays" @change="fetchViewTrend" size="small" style="width: 100px">
+              <el-option :value="7" label="近7天" />
+              <el-option :value="14" label="近14天" />
+              <el-option :value="30" label="近30天" />
+            </el-select>
+          </div>
         </template>
-        <div class="chart-placeholder">
-          <el-empty description="图表组件开发中" :image-size="80" />
+        <div class="chart-wrapper">
+          <v-chart class="chart" :option="viewTrendOption" autoresize />
         </div>
       </el-card>
 
@@ -74,21 +81,8 @@
         <template #header>
           <span>分类文章统计</span>
         </template>
-        <div class="category-stats">
-          <div
-            v-for="category in categoryStatistics"
-            :key="category.categoryId"
-            class="category-item"
-          >
-            <span class="category-name">{{ category.categoryName }}</span>
-            <div class="category-bar">
-              <div
-                class="category-fill"
-                :style="{ width: getPercentage(category.articleCount) + '%' }"
-              ></div>
-            </div>
-            <span class="category-count">{{ category.articleCount }} 篇</span>
-          </div>
+        <div class="chart-wrapper">
+          <v-chart class="chart" :option="categoryChartOption" autoresize />
         </div>
       </el-card>
     </div>
@@ -129,9 +123,9 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { getOverview, getCategoryStatistics } from '@/api/statistics'
+import { getOverview, getCategoryStatistics, getViewTrend } from '@/api/statistics'
 import { getRecentArticles } from '@/api/article'
 import dayjs from 'dayjs'
 
@@ -150,14 +144,118 @@ const statistics = reactive({
 
 const categoryStatistics = ref([])
 const latestArticles = ref([])
+const viewTrendDays = ref(7)
+const viewTrendData = ref([])
 
 const formatDate = (date) => dayjs(date).format('YYYY-MM-DD HH:mm')
 const goToArticles = () => router.push('/admin/articles')
 
-const getPercentage = (count) => {
-  const max = Math.max(...categoryStatistics.value.map(c => c.articleCount), 1)
-  return (count / max) * 100
-}
+const viewTrendOption = computed(() => {
+  const dates = viewTrendData.value.map(item => item.date)
+  const views = viewTrendData.value.map(item => item.viewCount || 0)
+
+  return {
+    tooltip: {
+      trigger: 'axis'
+    },
+    grid: {
+      left: '3%',
+      right: '4%',
+      bottom: '3%',
+      containLabel: true
+    },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: dates
+    },
+    yAxis: {
+      type: 'value'
+    },
+    series: [
+      {
+        name: '阅读量',
+        type: 'line',
+        smooth: true,
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(102, 126, 234, 0.5)' },
+              { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+            ]
+          }
+        },
+        lineStyle: {
+          color: '#667eea',
+          width: 2
+        },
+        itemStyle: {
+          color: '#667eea'
+        },
+        data: views
+      }
+    ]
+  }
+})
+
+const categoryChartOption = computed(() => {
+  const data = categoryStatistics.value.map(item => ({
+    name: item.categoryName,
+    value: item.articleCount
+  }))
+
+  const colors = [
+    '#667eea', '#42b883', '#e96900', '#409eff', '#f56c6c',
+    '#909399', '#67c23a', '#e6a23c', '#909399'
+  ]
+
+  return {
+    tooltip: {
+      trigger: 'item',
+      formatter: '{a} <br/>{b}: {c} ({d}%)'
+    },
+    legend: {
+      orient: 'vertical',
+      right: '5%',
+      top: 'center'
+    },
+    series: [
+      {
+        name: '分类文章数',
+        type: 'pie',
+        radius: ['40%', '70%'],
+        center: ['40%', '50%'],
+        avoidLabelOverlap: false,
+        itemStyle: {
+          borderRadius: 8,
+          borderColor: '#fff',
+          borderWidth: 2
+        },
+        label: {
+          show: false,
+          position: 'center'
+        },
+        emphasis: {
+          label: {
+            show: true,
+            fontSize: 14,
+            fontWeight: 'bold'
+          }
+        },
+        labelLine: {
+          show: false
+        },
+        data: data,
+        color: colors
+      }
+    ]
+  }
+})
 
 const fetchStatistics = async () => {
   try {
@@ -177,6 +275,15 @@ const fetchCategoryStatistics = async () => {
   }
 }
 
+const fetchViewTrend = async () => {
+  try {
+    const res = await getViewTrend(viewTrendDays.value)
+    viewTrendData.value = res.data || []
+  } catch (error) {
+    console.error('获取阅读趋势失败:', error)
+  }
+}
+
 const fetchLatestArticles = async () => {
   try {
     const res = await getRecentArticles(5)
@@ -189,6 +296,7 @@ const fetchLatestArticles = async () => {
 onMounted(() => {
   fetchStatistics()
   fetchCategoryStatistics()
+  fetchViewTrend()
   fetchLatestArticles()
 })
 </script>
@@ -268,56 +376,22 @@ onMounted(() => {
 }
 
 .chart-card {
-  min-height: 300px;
+  min-height: 350px;
 }
 
-.chart-placeholder {
+.card-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  justify-content: center;
-  min-height: 200px;
 }
 
-.category-stats {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.chart-wrapper {
+  height: 300px;
 }
 
-.category-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.category-name {
-  width: 100px;
-  font-size: 14px;
-  color: #303133;
-  flex-shrink: 0;
-}
-
-.category-bar {
-  flex: 1;
-  height: 8px;
-  background: #ebeef5;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-.category-fill {
+.chart {
+  width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 4px;
-  transition: width 0.5s;
-}
-
-.category-count {
-  width: 60px;
-  text-align: right;
-  font-size: 13px;
-  color: #909399;
-  flex-shrink: 0;
 }
 
 .bottom-row {
@@ -327,12 +401,6 @@ onMounted(() => {
 
 .latest-articles {
   flex: 1;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 
 .article-link {
