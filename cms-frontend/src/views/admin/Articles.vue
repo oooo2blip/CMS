@@ -185,7 +185,7 @@ const toggleTop = async (row) => {
 }
 
 const handleDelete = (row) => {
-  ElMessageBox.confirm(`确定要删除文章「${row.title}」吗？', '提示', {
+  ElMessageBox.confirm(`确定要删除文章「${row.title}」吗？`, '提示', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     type: 'warning'
