@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cms.blog.dto.ArticleDTO;
 import com.cms.blog.entity.Article;
+import com.cms.blog.vo.ArchiveVO;
 import com.cms.blog.vo.ArticleVO;
 
 import java.util.List;
@@ -35,4 +36,6 @@ public interface ArticleService extends IService<Article> {
     void incrementViewCount(Long id);
 
     boolean checkViewRecord(Long articleId, String ip);
+
+    List<ArchiveVO> getArchives();
 }

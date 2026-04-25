@@ -20,4 +20,30 @@
         UPDATE article SET comment_count = comment_count - 1 WHERE id = #{id} AND comment_count > 0
     </update>
 
+    <select id="selectArchives" resultType="com.cms.blog.vo.ArchiveVO">
+        SELECT 
+            strftime('%Y', created_at) as year,
+            strftime('%m', created_at) as month,
+            strftime('%Y-%m', created_at) as yearMonth,
+            COUNT(*) as count
+        FROM article
+        WHERE status = 1 AND deleted = 0
+        GROUP BY strftime('%Y-%m', created_at)
+        ORDER BY yearMonth DESC
+    </select>
+
+    <select id="selectArticlesByYearMonth" resultType="com.cms.blog.vo.ArticleArchiveVO">
+        SELECT 
+            id,
+            title,
+            summary,
+            created_at as createdAt,
+            strftime('%Y-%m-%d', created_at) as createdDate
+        FROM article
+        WHERE status = 1 AND deleted = 0
+          AND strftime('%Y', created_at) = #{year}
+          AND strftime('%m', created_at) = #{month}
+        ORDER BY created_at DESC
+    </select>
+
 </mapper>

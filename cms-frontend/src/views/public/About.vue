@@ -1,26 +1,6 @@
 <template>
-  <div class="about-container">
-    <header class="header">
-      <div class="header-inner">
-        <div class="logo" @click="goHome">
-          <el-icon size="32"><Document /></el-icon>
-          <span class="logo-text">CMS博客</span>
-        </div>
-        <nav class="nav">
-          <router-link
-            v-for="item in navItems"
-            :key="item.path"
-            :to="item.path"
-            class="nav-item"
-            :class="{ active: isActiveRoute(item.path) }"
-          >
-            {{ item.name }}
-          </router-link>
-        </nav>
-      </div>
-    </header>
-
-    <main class="main-content">
+  <PublicLayout>
+    <div class="about-main">
       <div class="content-wrapper">
         <div class="about-card">
           <div class="about-hero">
@@ -114,6 +94,14 @@
                 <el-icon><Check /></el-icon>
                 <span><strong>数据统计：</strong>文章、评论、用户等数据统计</span>
               </li>
+              <li>
+                <el-icon><Check /></el-icon>
+                <span><strong>图片上传：</strong>支持粘贴/选图上传至服务器本地存储</span>
+              </li>
+              <li>
+                <el-icon><Check /></el-icon>
+                <span><strong>点赞功能：</strong>文章点赞，支持查询点赞状态</span>
+              </li>
             </ul>
           </div>
 
@@ -135,87 +123,16 @@
           </div>
         </div>
       </div>
-    </main>
-
-    <footer class="footer">
-      <p>© 2024 CMS博客系统 - All Rights Reserved</p>
-    </footer>
-  </div>
+    </div>
+  </PublicLayout>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-
-const router = useRouter()
-const route = useRoute()
-
-const navItems = [
-  { name: '首页', path: '/home' },
-  { name: '文章', path: '/articles' },
-  { name: '分类', path: '/category' },
-  { name: '标签', path: '/tag' },
-  { name: '关于', path: '/about' }
-]
-
-const isActiveRoute = (path) => route.path === path
-const goHome = () => router.push('/home')
+import PublicLayout from '@/components/PublicLayout.vue'
 </script>
 
 <style scoped>
-.about-container {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-}
-
-.header-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 24px;
-  height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  color: white;
-  cursor: pointer;
-  gap: 10px;
-}
-
-.logo-text {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.nav {
-  display: flex;
-  gap: 32px;
-}
-
-.nav-item {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 15px;
-  transition: all 0.3s;
-}
-
-.nav-item:hover, .nav-item.active {
-  color: white;
-  font-weight: 500;
-}
-
-.main-content {
-  flex: 1;
-  background: #f5f7fa;
+.about-main {
   padding: 24px 0;
 }
 
@@ -382,15 +299,18 @@ const goHome = () => router.push('/home')
   color: #409eff;
 }
 
-.footer {
-  background: #303133;
-  color: rgba(255, 255, 255, 0.8);
-  padding: 24px 0;
-  text-align: center;
-}
+@media (max-width: 768px) {
+  .about-card {
+    padding: 24px;
+  }
 
-.footer p {
-  margin: 0;
-  font-size: 14px;
+  .tech-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .tech-item {
+    padding: 16px;
+  }
 }
 </style>
