@@ -43,9 +43,12 @@
           <el-upload
             class="cover-uploader"
             action="#"
-            :auto-upload="false"
+            :auto-upload="true"
             :show-file-list="false"
+            :http-request="handleCoverUpload"
+            :before-upload="beforeCoverUpload"
             accept="image/*"
+            :limit="1"
           >
             <div v-if="articleForm.coverImage" class="cover-preview">
               <img :src="articleForm.coverImage" alt="封面图片" />
@@ -54,15 +57,16 @@
               </div>
             </div>
             <div v-else class="upload-placeholder">
-              <el-icon class="upload-icon"><Plus /></el-icon>
-              <div class="upload-text">点击上传封面图片</div>
+              <el-icon class="upload-icon" v-if="!coverUploading"><Plus /></el-icon>
+              <el-icon class="upload-icon is-loading" v-else><Loading /></el-icon>
+              <div class="upload-text">{{ coverUploading ? '上传中...' : '点击上传封面图片' }}</div>
             </div>
           </el-upload>
           <div class="cover-tip">
             <el-button type="primary" text @click="useDemoCover">
               使用示例封面
             </el-button>
-            <span style="color: #909399; margin-left: 8px;">支持 JPG、PNG 格式，建议尺寸 1200x600</span>
+            <span style="color: #909399; margin-left: 8px;">支持 JPG、PNG、GIF、WEBP 格式，建议尺寸 1200x600，最大 10MB</span>
           </div>
         </el-form-item>
 
@@ -143,6 +147,7 @@ const submitting = ref(false)
 const categories = ref([])
 const tags = ref([])
 const previewMode = ref(true)
+const coverUploading = ref(false)
 
 const isEdit = computed(() => !!route.params.id)
 
@@ -255,6 +260,40 @@ const handleUploadImg = async (file, insertImage) => {
   } catch (error) {
     console.error('图片上传失败:', error)
     ElMessage.error('图片上传失败')
+  }
+}
+
+const beforeCoverUpload = (file) => {
+  const isImage = file.type.startsWith('image/')
+  if (!isImage) {
+    ElMessage.error('只能上传图片文件！')
+    return false
+  }
+  const isLt10M = file.size / 1024 / 1024 < 10
+  if (!isLt10M) {
+    ElMessage.error('图片大小不能超过 10MB！')
+    return false
+  }
+  return true
+}
+
+const handleCoverUpload = async (options) => {
+  const { file } = options
+  coverUploading.value = true
+  
+  try {
+    const res = await uploadImage(file)
+    if (res.code === 200) {
+      articleForm.coverImage = res.data
+      ElMessage.success('封面图上传成功')
+    } else {
+      ElMessage.error(res.message || '封面图上传失败')
+    }
+  } catch (error) {
+    console.error('封面图上传失败:', error)
+    ElMessage.error('封面图上传失败')
+  } finally {
+    coverUploading.value = false
   }
 }
 
@@ -382,6 +421,19 @@ onMounted(() => {
 .upload-icon {
   font-size: 48px;
   margin-bottom: 8px;
+}
+
+.upload-icon.is-loading {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .upload-text {
